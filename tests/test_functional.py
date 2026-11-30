@@ -1,5 +1,32 @@
+import pytest
+
 from src.models import Bill, Parameters, TenantBlacklistEntry, TenantSettlement, ApartmentSettlement, Transfer
 from src.manager import Manager
+
+
+def test_apartment_events_report_filters_loaded_events(tmp_path):
+    events_file = tmp_path / 'apartment_events.json'
+    events_file.write_text(
+        '[{"apartment": "apart-polanka", "date": "2025-01-01", '
+        '"description": "Unsolved event"}, '
+        '{"apartment": "apart-polanka", "date": "2025-01-02", '
+        '"description": "Solved event", "solved": true}, '
+        '{"apartment": "another-apartment", "date": "2025-01-03", '
+        '"description": "Different apartment"}]',
+        encoding='utf-8',
+    )
+    manager = Manager(Parameters(apartment_events_json_path=str(events_file)))
+
+    manager.load_additional_data()
+
+    unsolved_events = manager.generate_apartment_events_report('apart-polanka')
+    assert [event.description for event in unsolved_events] == ['Unsolved event']
+
+    all_events = manager.generate_apartment_events_report('apart-polanka', only_unsolved=False)
+    assert [event.description for event in all_events] == ['Unsolved event', 'Solved event']
+
+    with pytest.raises(ValueError, match='Apartment key does not exist'):
+        manager.generate_apartment_events_report('unknown-apartment')
 
 
 def test_settlement_due_between_tanants_and_apartment():
